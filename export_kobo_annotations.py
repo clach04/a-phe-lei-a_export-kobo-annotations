@@ -231,19 +231,25 @@ def get_total_books_count(cursor):
     except sqlite3.Error:
         return 0
 
+def get_book_titles(cursor):
+    """Map VolumeID to book title, read from content table's book-level rows."""
+    cursor.execute("SELECT ContentID, Title FROM content WHERE ContentType = 6")
+    return {content_id: title for content_id, title in cursor.fetchall() if title}
+
 def process_annotations(cursor, bookmark_table):
     """Process and group annotations by book."""
+    book_titles = get_book_titles(cursor)
     cursor.execute(f"""
-    SELECT ContentID, Text, Annotation
+    SELECT VolumeID, ContentID, Text, Annotation
     FROM {bookmark_table}
-    WHERE (Type = 'highlight' OR Type = 'note') 
+    WHERE (Type = 'highlight' OR Type = 'note')
     AND (Text IS NOT NULL AND Text != '' OR Annotation IS NOT NULL AND Annotation != '')
-    ORDER BY ContentID
+    ORDER BY VolumeID, ContentID
     """)
     rows = cursor.fetchall()
     grouped = defaultdict(list)
-    for content_id, text, annotation in rows:
-        book = extract_book_name(content_id)
+    for volume_id, content_id, text, annotation in rows:
+        book = book_titles.get(volume_id) or extract_book_name(content_id)
         location = extract_location(content_id)
         grouped[book].append({
             'text': text.strip() if text else '',
