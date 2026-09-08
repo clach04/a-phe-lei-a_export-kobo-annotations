@@ -28,18 +28,32 @@ def extract_book_name(content_id):
     return book_file
 
 def extract_location(content_id=None):
-    """Extract readable location from ContentID."""
+    """Extract a readable chapter/section label from ContentID."""
     if not content_id or '!' not in content_id:
         return None
-    
+
     try:
         parts = content_id.split('!')
-        if len(parts) > 2:
-            chapter_path = parts[2]
-            chapter_file = chapter_path.split('/')[-1].split('#')[0]
-            clean_name = re.sub(r'\.(xhtml|html)$', '', chapter_file)
-            if clean_name:
-                return re.sub(r'([a-zA-Z]+)(\d+)', r'\1 \2', clean_name)
+        if len(parts) <= 2:
+            return None
+        chapter_path = parts[2]
+        chapter_file = chapter_path.split('/')[-1].split('#')[0]
+        clean_name = re.sub(r'\.(xhtml|html)$', '', chapter_file, flags=re.IGNORECASE)
+        if not clean_name:
+            return None
+
+        # Filenames like "Alex-Johnston_C10_EBOOK" encode a chapter number;
+        # pad with underscores so the pattern also matches at the edges.
+        chapter_match = re.search(r'[_-][Cc](\d+)[_-]', f'_{clean_name}_')
+        if chapter_match:
+            return f'Chapter {int(chapter_match.group(1))}'
+
+        # No chapter number found (cover, front/back matter, etc.) - fall
+        # back to a lightly cleaned-up version of the filename.
+        readable = re.sub(r'(?i)ebook', '', clean_name)
+        readable = re.sub(r'[_-]+', ' ', readable)
+        readable = re.sub(r'\s+', ' ', readable).strip()
+        return readable.title() if readable else clean_name
     except Exception:
         pass
     return None
@@ -236,19 +250,25 @@ def get_book_titles(cursor):
     cursor.execute("SELECT ContentID, Title FROM content WHERE ContentType = 6")
     return {content_id: title for content_id, title in cursor.fetchall() if title}
 
+def get_chapter_order(cursor):
+    """Map chapter ContentID to VolumeIndex, the epub's true spine order."""
+    cursor.execute("SELECT ContentID, VolumeIndex FROM content WHERE ContentType = 9")
+    return dict(cursor.fetchall())
+
 def process_annotations(cursor, bookmark_table):
-    """Process and group annotations by book."""
+    """Process and group annotations by book, in reading order."""
     book_titles = get_book_titles(cursor)
+    chapter_order = get_chapter_order(cursor)
     cursor.execute(f"""
-    SELECT VolumeID, ContentID, Text, Annotation
+    SELECT VolumeID, ContentID, Text, Annotation, DateCreated
     FROM {bookmark_table}
     WHERE (Type = 'highlight' OR Type = 'note')
     AND (Text IS NOT NULL AND Text != '' OR Annotation IS NOT NULL AND Annotation != '')
-    ORDER BY VolumeID, ContentID
     """)
     rows = cursor.fetchall()
+    rows.sort(key=lambda row: (chapter_order.get(row[1], float('inf')), row[4] or ''))
     grouped = defaultdict(list)
-    for volume_id, content_id, text, annotation in rows:
+    for volume_id, content_id, text, annotation, _date_created in rows:
         book = book_titles.get(volume_id) or extract_book_name(content_id)
         location = extract_location(content_id)
         grouped[book].append({
