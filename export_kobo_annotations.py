@@ -190,7 +190,7 @@ def backup_file_if_exists(filepath):
         print(f"⚠️  Could not backup {os.path.basename(filepath)}: {e}")
 
 def export_book_to_markdown(book, annotations, output_dir, verbose=False):
-    """Export a single book's annotations to markdown file."""
+    """Export a single book's annotations to markdown file, grouped by chapter."""
     safe_book = sanitize_filename(book)
     filepath = os.path.join(output_dir, f"{safe_book}.md")
     backup_file_if_exists(filepath)
@@ -198,14 +198,17 @@ def export_book_to_markdown(book, annotations, output_dir, verbose=False):
         with open(filepath, 'w', encoding='utf-8') as f:
             f.write(MARKDOWN_FORMAT['header'].format(book=book))
             f.write(MARKDOWN_FORMAT['exported_on'].format(date=datetime.now().strftime('%d/%m/%Y at %H:%M')))
+            current_location = None
             for ann in annotations:
                 location = ann.get('location') or 'Unknown location'
+                if location != current_location:
+                    f.write(MARKDOWN_FORMAT['chapter_heading'].format(location=location))
+                    current_location = location
                 text = ann.get('text', '').strip()
                 annotation = ann.get('annotation', '').strip()
                 text_line = get_text_line(text)
                 annotation_block = get_annotation_block(annotation)
                 f.write(MARKDOWN_FORMAT['annotation_block'].format(
-                    location=location,
                     text_line=text_line,
                     annotation_block=annotation_block
                 ))

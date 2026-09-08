@@ -29,8 +29,9 @@ DATABASE_PATHS = {
 MARKDOWN_FORMAT = {
     "header": "# Annotations - {book}\n\n",
     "exported_on": "*Exported on {date}*\n\n",
+    "chapter_heading": "## {location}\n\n",
     "annotation_block": (
-        "> [!quote] {location}\n"
+        "> [!quote]\n"
         "{text_line}"
         "{annotation_block}\n"
     )
