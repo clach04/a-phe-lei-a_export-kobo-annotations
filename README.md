@@ -95,17 +95,23 @@ The script creates one Markdown file per book with the following structure (show
 
 *Exported on DD/MM/YYYY at HH:MM*
 
-> [!quote] Chapter Location
+## Chapter Location
+
+🟨 Color: Yellow
+> [!quote]
 > Highlighted text from the book
 > 
 > > [!note]
 > > Your personal annotation/note
-Color: Yellow
 
-> [!quote] Another Location
+🌸 Color: Pink
+> [!quote]
 > Another highlighted passage
-Color: Pink
 ```
+
+Each annotation starts with its colour line, followed immediately by the
+quote block — no blank line between them, so each annotation reads as one
+visual unit. A blank line separates annotations.
 
 ### Output Styles
 
@@ -123,33 +129,39 @@ environment variable (see Command Line Options above).
 
 ### Annotation Colors
 
-On colour devices each highlight/annotation is stored with a colour, which is
-exported as a standalone `Color: <name>` line after each annotation block
-(plain text, so it works in any Markdown viewer; GFM extensions and HTML
-colours are a possible future enhancement).
+On colour devices each highlight/annotation is stored with a colour, exported
+as a standalone colour line **before** each annotation's quote block, prefixed
+with an emoji so the colour is visible in HTML renderings too:
 
-The mapping from the database's `Bookmark.Color` integer to colour names is
-an **assumption** based on a Kobo colour device:
-
-| Color | Name |
-|-------|------|
-| 0 | Yellow (default) |
-| 1 | Pink |
-| 2 | Blue |
-| 3 | Green |
-
-> ⚠️ **Verify this mapping on your device**: create one highlight in each
-> colour and re-export, then adjust `COLOR_NAMES` in `config.py` if needed.
+| Color | Name | Emoji | |
+|-------|------|-------|---|
+| 0 | Yellow | 🟨 | square |
+| 1 | Pink | 🌸 | cherry blossom |
+| 2 | Blue | 🟦 | square |
+| 3 | Green | 🟩 | square |
 
 Notes:
+- There is no pink square emoji (the square set only goes up to purple), so
+  the cherry blossom (U+1F338, universally supported) is used. Adjust
+  `COLOR_EMOJI` in `config.py` if you prefer a different glyph (e.g. 🌺).
+- The mapping from the database's `Bookmark.Color` integer to colour names is
+  an **assumption** based on a Kobo colour device. ⚠️ **Verify on your
+  device**: create one highlight in each colour and re-export, then adjust
+  `COLOR_NAMES` in `config.py` if needed.
 - `Color` 0 is treated as the default colour (Yellow) — on a colour device
   this is what Kobo writes when you don't change the colour.
 - Exports from black & white devices may have no `Color` column at all; in
-  that case the `Color:` line is simply omitted. If the column exists but is
+  that case the colour line is simply omitted. If the column exists but is
   `NULL`, the line is also omitted.
+- The colour line sits one blank line away from the previous quote (so it
+  is not absorbed into it as a lazy continuation when rendered to HTML) and
+  immediately before its own quote (a blockquote can interrupt a paragraph,
+  so no blank line is needed there — this keeps annotations compact). The
+  gap a viewer draws between the colour line and the quote is renderer CSS
+  and cannot be controlled from plain Markdown.
 
 **Future work**: filter annotations by colour via a CLI option (e.g.
-`--color pink`), and render colours as GFM extensions / HTML.
+`--color pink`).
 
 ## Configuration File (`config.py`)
 
