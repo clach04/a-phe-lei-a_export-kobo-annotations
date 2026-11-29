@@ -64,12 +64,6 @@ def get_text_line(text):
     return '\n'.join(f"> {line}" if line else ">" for line in lines) + '\n'
 
 def get_annotation_block(annotation):
-    """Format annotation note for markdown output."""
-    return f"> \n> > [!note]\n> > {annotation}\n" if annotation else ""
-
-def get_color_line(color):
-    """Format annotation color as a standalone line after the block."""
-    return f"Color: {color}\n\n" if color else ""
     """Format annotation note for markdown output.
 
     Same callout-safe handling as get_text_line, but nested one level
@@ -80,3 +74,7 @@ def get_color_line(color):
     lines = annotation.replace('\r\n', '\n').replace('\r', '\n').rstrip('\n').split('\n')
     body = '\n'.join(f"> > {line}" if line else "> >" for line in lines)
     return f"> \n> > [!note]\n{body}\n"
+
+def get_color_line(color):
+    """Format annotation color as a standalone line after the block."""
+    return f"Color: {color}\n\n" if color else ""
