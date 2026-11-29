@@ -28,18 +28,32 @@ def extract_book_name(content_id):
     return book_file
 
 def extract_location(content_id=None):
-    """Extract readable location from ContentID."""
+    """Extract a readable chapter/section label from ContentID."""
     if not content_id or '!' not in content_id:
         return None
-    
+
     try:
         parts = content_id.split('!')
-        if len(parts) > 2:
-            chapter_path = parts[2]
-            chapter_file = chapter_path.split('/')[-1].split('#')[0]
-            clean_name = re.sub(r'\.(xhtml|html)$', '', chapter_file)
-            if clean_name:
-                return re.sub(r'([a-zA-Z]+)(\d+)', r'\1 \2', clean_name)
+        if len(parts) <= 2:
+            return None
+        chapter_path = parts[2]
+        chapter_file = chapter_path.split('/')[-1].split('#')[0]
+        clean_name = re.sub(r'\.(xhtml|html)$', '', chapter_file, flags=re.IGNORECASE)
+        if not clean_name:
+            return None
+
+        # Filenames like "Alex-Johnston_C10_EBOOK" encode a chapter number;
+        # pad with underscores so the pattern also matches at the edges.
+        chapter_match = re.search(r'[_-][Cc](\d+)[_-]', f'_{clean_name}_')
+        if chapter_match:
+            return f'Chapter {int(chapter_match.group(1))}'
+
+        # No chapter number found (cover, front/back matter, etc.) - fall
+        # back to a lightly cleaned-up version of the filename.
+        readable = re.sub(r'(?i)ebook', '', clean_name)
+        readable = re.sub(r'[_-]+', ' ', readable)
+        readable = re.sub(r'\s+', ' ', readable).strip()
+        return readable.title() if readable else clean_name
     except Exception:
         pass
     return None
@@ -48,12 +62,12 @@ def debug_content_data(cursor):
     """Debug function to analyze database structure and content."""
     print("\n🔍 DEBUG: Database structure")
     print("=" * 60)
-    
+
     # Get tables
     cursor.execute("SELECT name FROM sqlite_master WHERE type='table';")
     tables = cursor.fetchall()
     print(f"📋 Available tables: {[table[0] for table in tables]}")
-    
+
     # Find bookmark table
     bookmark_table = None
     for table in tables:
@@ -61,32 +75,32 @@ def debug_content_data(cursor):
         if 'bookmark' in table_name.lower():
             bookmark_table = table_name
             break
-    
+
     if not bookmark_table:
         print("❌ No bookmark table found")
         return
-    
+
     print(f"📖 Bookmark table found: {bookmark_table}")
-    
+
     # Show table structure
     cursor.execute(f"PRAGMA table_info({bookmark_table})")
     columns_info = cursor.fetchall()
     print(f"📋 Structure of {bookmark_table}:")
     for col_info in columns_info:
         print(f"  - {col_info[1]} ({col_info[2]})")
-    
+
     # Show sample annotations
     cursor.execute(f"""
-    SELECT * FROM {bookmark_table} 
-    WHERE (Type = 'highlight' OR Type = 'note') 
+    SELECT * FROM {bookmark_table}
+    WHERE (Type = 'highlight' OR Type = 'note')
     AND (Text IS NOT NULL AND Text != '' OR Annotation IS NOT NULL AND Annotation != '')
     ORDER BY DateCreated LIMIT 5
     """)
-    
+
     columns = [description[0] for description in cursor.description]
     bookmarks = cursor.fetchall()
     print(f"\n📝 SAMPLE ANNOTATIONS ({len(bookmarks)} shown, limited to 5):")
-    
+
     for i, row in enumerate(bookmarks, 1):
         print(f"\n📝 Annotation #{i}:")
         print("-" * 40)
@@ -106,18 +120,18 @@ def find_kobo_database():
     """Find the Kobo database by checking OS-specific and common paths."""
     paths_to_check = []
     os_type = platform.system().lower()
-    
+
     # Add OS-specific paths
     if os_type in DATABASE_PATHS:
         paths_to_check.extend(DATABASE_PATHS[os_type])
-    
+
     # Add common/fallback paths
     paths_to_check.extend(DATABASE_PATHS['common'])
-    
+
     # Expand paths and handle username substitution
     expanded_paths = []
     current_username = None
-    
+
     for path in paths_to_check:
         if '{username}' in path:
             if current_username is None:
@@ -129,16 +143,16 @@ def find_kobo_database():
                 path = path.replace('{username}', current_username)
             else:
                 continue  # Skip paths requiring username if unavailable
-        
+
         expanded_path = os.path.expanduser(path)
         if expanded_path not in expanded_paths:
             expanded_paths.append(expanded_path)
-    
+
     # Check for existing database
     for path in expanded_paths:
         if os.path.exists(path):
             return path, expanded_paths
-    
+
     return None, expanded_paths
 
 def create_output_directory(output_dir):
@@ -159,16 +173,16 @@ def backup_file_if_exists(filepath):
     """Create backup of existing file with incremental counter."""
     if not os.path.exists(filepath):
         return
-    
+
     backup_counter = 1
     base = os.path.splitext(filepath)[0]
     ext = os.path.splitext(filepath)[1]
     backup_filepath = f"{base}_backup_{backup_counter}{ext}"
-    
+
     while os.path.exists(backup_filepath):
         backup_counter += 1
         backup_filepath = f"{base}_backup_{backup_counter}{ext}"
-    
+
     try:
         os.rename(filepath, backup_filepath)
         print(f"💾 Existing file backed up: {os.path.basename(backup_filepath)}")
@@ -176,7 +190,7 @@ def backup_file_if_exists(filepath):
         print(f"⚠️  Could not backup {os.path.basename(filepath)}: {e}")
 
 def export_book_to_markdown(book, annotations, output_dir, verbose=False):
-    """Export a single book's annotations to markdown file."""
+    """Export a single book's annotations to markdown file, grouped by chapter."""
     safe_book = sanitize_filename(book)
     filepath = os.path.join(output_dir, f"{safe_book}.md")
     backup_file_if_exists(filepath)
@@ -184,8 +198,12 @@ def export_book_to_markdown(book, annotations, output_dir, verbose=False):
         with open(filepath, 'w', encoding='utf-8') as f:
             f.write(MARKDOWN_FORMAT['header'].format(book=book))
             f.write(MARKDOWN_FORMAT['exported_on'].format(date=datetime.now().strftime('%d/%m/%Y at %H:%M')))
+            current_location = None
             for ann in annotations:
                 location = ann.get('location') or 'Unknown location'
+                if location != current_location:
+                    f.write(MARKDOWN_FORMAT['chapter_heading'].format(location=location))
+                    current_location = location
                 text = ann.get('text', '').strip()
                 annotation = ann.get('annotation', '').strip()
                 color = ann.get('color')
@@ -193,7 +211,6 @@ def export_book_to_markdown(book, annotations, output_dir, verbose=False):
                 annotation_block = get_annotation_block(annotation)
                 color_line = get_color_line(color)
                 f.write(MARKDOWN_FORMAT['annotation_block'].format(
-                    location=location,
                     text_line=text_line,
                     annotation_block=annotation_block,
                     color_line=color_line
@@ -234,19 +251,31 @@ def get_total_books_count(cursor):
     except sqlite3.Error:
         return 0
 
+def get_book_titles(cursor):
+    """Map VolumeID to book title, read from content table's book-level rows."""
+    cursor.execute("SELECT ContentID, Title FROM content WHERE ContentType = 6")
+    return {content_id: title for content_id, title in cursor.fetchall() if title}
+
+def get_chapter_order(cursor):
+    """Map chapter ContentID to VolumeIndex, the epub's true spine order."""
+    cursor.execute("SELECT ContentID, VolumeIndex FROM content WHERE ContentType = 9")
+    return dict(cursor.fetchall())
+
 def process_annotations(cursor, bookmark_table):
-    """Process and group annotations by book."""
+    """Process and group annotations by book, in reading order."""
+    book_titles = get_book_titles(cursor)
+    chapter_order = get_chapter_order(cursor)
     cursor.execute(f"""
-    SELECT ContentID, Text, Annotation, Color
+    SELECT VolumeID, ContentID, Text, Annotation, DateCreated, Color
     FROM {bookmark_table}
-    WHERE (Type = 'highlight' OR Type = 'note') 
+    WHERE (Type = 'highlight' OR Type = 'note')
     AND (Text IS NOT NULL AND Text != '' OR Annotation IS NOT NULL AND Annotation != '')
-    ORDER BY ContentID
     """)
     rows = cursor.fetchall()
+    rows.sort(key=lambda row: (chapter_order.get(row[1], float('inf')), row[4] or ''))
     grouped = defaultdict(list)
-    for content_id, text, annotation, color in rows:
-        book = extract_book_name(content_id)
+    for volume_id, content_id, text, annotation, _date_created, color in rows:
+        book = book_titles.get(volume_id) or extract_book_name(content_id)
         location = extract_location(content_id)
         grouped[book].append({
             'text': text.strip() if text else '',
@@ -286,20 +315,20 @@ def main():
         formatter_class=argparse.RawDescriptionHelpFormatter
     )
     parser.add_argument(
-        '--output', 
-        type=str, 
-        default=DEFAULT_OUTPUT_DIR, 
+        '--output',
+        type=str,
+        default=DEFAULT_OUTPUT_DIR,
         help=f'Output folder (default: {DEFAULT_OUTPUT_DIR})'
     )
     parser.add_argument(
-        '--verbose', '-v', 
-        action='store_true', 
+        '--verbose', '-v',
+        action='store_true',
         help='Verbose output'
     )
     parser.add_argument(
-        '--db', 
-        type=str, 
-        default=None, 
+        '--db',
+        type=str,
+        default=None,
         help='Full path to the Kobo database (e.g. ~/KoboReader.sqlite). '
              'Overrides automatic database discovery.'
     )
