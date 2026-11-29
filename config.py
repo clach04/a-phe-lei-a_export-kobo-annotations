@@ -87,7 +87,8 @@ MARKDOWN_STYLES = {
 
 MARKDOWN_FORMAT = {
     "header": "# Annotations - {book}\n\n",
-    "book_info": "*{author} · File: {filename}*\n\n",
+    "book_info_author": "*{author}*\n",
+    "book_info_filename": "*File: {filename}*\n",
     "exported_on": "*Exported on {date}*\n\n",
     "chapter_heading": "\n## {location}\n\n",
     "annotation_block": (

@@ -215,11 +215,11 @@ def export_book_to_markdown(book, annotations, output_dir, style=DEFAULT_STYLE, 
             first = annotations[0]
             author = first.get('author')
             filename = first.get('filename')
-            if author or filename:
-                f.write(MARKDOWN_FORMAT['book_info'].format(
-                    author=author or 'Unknown author',
-                    filename=filename or 'unknown file'
-                ))
+            if author:
+                f.write(MARKDOWN_FORMAT['book_info_author'].format(author=author))
+            if filename:
+                f.write(MARKDOWN_FORMAT['book_info_filename'].format(filename=filename))
+            f.write('\n')
             f.write(MARKDOWN_FORMAT['exported_on'].format(date=datetime.now().strftime('%d/%m/%Y at %H:%M')))
             current_location = None
             for ann in annotations:
