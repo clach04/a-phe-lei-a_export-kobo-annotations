@@ -129,6 +129,27 @@ DATABASE_PATHS = {
 - Check that annotations are properly saved in the database
 - Use debug mode to inspect database content
 
+### UnicodeEncodeError on Windows
+The script's output contains emoji characters that some Windows consoles cannot display
+(e.g. `'charmap' codec can't encode character '\U0001f4d6'`). Set the console encoding
+to UTF-8 before running the script:
+
+```bash
+# Command Prompt / PowerShell
+set PYTHONIOENCODING=utf-8
+python export_kobo_annotations.py
+
+# PowerShell alternative
+$env:PYTHONIOENCODING = "utf-8"
+python export_kobo_annotations.py
+
+# Git Bash
+PYTHONIOENCODING=utf-8 python export_kobo_annotations.py
+```
+
+Alternatively, enable the system-wide "Beta: Use Unicode UTF-8 for worldwide language support"
+option in Windows settings (Region > Administrative language settings > Change system locale).
+
 
 
 ## License
