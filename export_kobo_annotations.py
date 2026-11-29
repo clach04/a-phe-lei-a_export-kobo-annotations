@@ -15,8 +15,8 @@ from collections import defaultdict
 import platform
 
 from config import (
-    DEFAULT_OUTPUT_DIR, DEV_MODE, MARKDOWN_FORMAT, DATABASE_PATHS,
-    get_text_line, get_annotation_block
+    DEFAULT_OUTPUT_DIR, DEV_MODE, MARKDOWN_FORMAT, DATABASE_PATHS, COLOR_NAMES,
+    get_text_line, get_annotation_block, get_color_line
 )
 
 def extract_book_name(content_id):
@@ -188,12 +188,15 @@ def export_book_to_markdown(book, annotations, output_dir, verbose=False):
                 location = ann.get('location') or 'Unknown location'
                 text = ann.get('text', '').strip()
                 annotation = ann.get('annotation', '').strip()
+                color = ann.get('color')
                 text_line = get_text_line(text)
                 annotation_block = get_annotation_block(annotation)
+                color_line = get_color_line(color)
                 f.write(MARKDOWN_FORMAT['annotation_block'].format(
                     location=location,
                     text_line=text_line,
-                    annotation_block=annotation_block
+                    annotation_block=annotation_block,
+                    color_line=color_line
                 ))
         print(f"✅ Exported: {safe_book}.md ({len(annotations)} annotations)")
         if verbose:
@@ -234,7 +237,7 @@ def get_total_books_count(cursor):
 def process_annotations(cursor, bookmark_table):
     """Process and group annotations by book."""
     cursor.execute(f"""
-    SELECT ContentID, Text, Annotation
+    SELECT ContentID, Text, Annotation, Color
     FROM {bookmark_table}
     WHERE (Type = 'highlight' OR Type = 'note') 
     AND (Text IS NOT NULL AND Text != '' OR Annotation IS NOT NULL AND Annotation != '')
@@ -242,13 +245,14 @@ def process_annotations(cursor, bookmark_table):
     """)
     rows = cursor.fetchall()
     grouped = defaultdict(list)
-    for content_id, text, annotation in rows:
+    for content_id, text, annotation, color in rows:
         book = extract_book_name(content_id)
         location = extract_location(content_id)
         grouped[book].append({
             'text': text.strip() if text else '',
             'annotation': annotation.strip() if annotation else '',
-            'location': location
+            'location': location,
+            'color': COLOR_NAMES.get(color) if color is not None else None
         })
     return grouped, len(rows)
 

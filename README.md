@@ -92,10 +92,42 @@ The script creates one Markdown file per book with the following structure:
 > 
 > > [!note]
 > > Your personal annotation/note
+Color: Yellow
 
 > [!quote] Another Location
 > Another highlighted passage
+Color: Pink
 ```
+
+### Annotation Colors
+
+On colour devices each highlight/annotation is stored with a colour, which is
+exported as a standalone `Color: <name>` line after each annotation block
+(plain text, so it works in any Markdown viewer; GFM extensions and HTML
+colours are a possible future enhancement).
+
+The mapping from the database's `Bookmark.Color` integer to colour names is
+an **assumption** based on a Kobo colour device:
+
+| Color | Name |
+|-------|------|
+| 0 | Yellow (default) |
+| 1 | Pink |
+| 2 | Blue |
+| 3 | Green |
+
+> ⚠️ **Verify this mapping on your device**: create one highlight in each
+> colour and re-export, then adjust `COLOR_NAMES` in `config.py` if needed.
+
+Notes:
+- `Color` 0 is treated as the default colour (Yellow) — on a colour device
+  this is what Kobo writes when you don't change the colour.
+- Exports from black & white devices may have no `Color` column at all; in
+  that case the `Color:` line is simply omitted. If the column exists but is
+  `NULL`, the line is also omitted.
+
+**Future work**: filter annotations by colour via a CLI option (e.g.
+`--color pink`), and render colours as GFM extensions / HTML.
 
 ## Configuration File (`config.py`)
 

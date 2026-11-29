@@ -24,6 +24,19 @@ DATABASE_PATHS = {
     ]
 }
 
+# === ANNOTATION COLOR CONFIGURATION ===
+
+# Mapping of the Bookmark.Color integer to color names.
+# NOTE: This mapping is an ASSUMPTION based on a Kobo colour device
+# (0=Yellow, 1=Pink, 2=Blue, 3=Green). Verify on the device by creating
+# one highlight in each colour and re-exporting, then adjust here.
+COLOR_NAMES = {
+    0: 'Yellow',
+    1: 'Pink',
+    2: 'Blue',
+    3: 'Green',
+}
+
 # === MARKDOWN FORMAT CONFIGURATION ===
 
 MARKDOWN_FORMAT = {
@@ -32,7 +45,8 @@ MARKDOWN_FORMAT = {
     "annotation_block": (
         "> [!quote] {location}\n"
         "{text_line}"
-        "{annotation_block}\n"
+        "{annotation_block}"
+        "{color_line}"
     )
 }
 
@@ -43,3 +57,7 @@ def get_text_line(text):
 def get_annotation_block(annotation):
     """Format annotation note for markdown output."""
     return f"> \n> > [!note]\n> > {annotation}\n" if annotation else ""
+
+def get_color_line(color):
+    """Format annotation color as a standalone line after the block."""
+    return f"Color: {color}\n\n" if color else ""
