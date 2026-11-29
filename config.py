@@ -1,6 +1,7 @@
 """Configuration file for Kobo Annotations Exporter."""
 
 import os
+import re
 from datetime import datetime
 
 # === DEFAULT SETTINGS ===
@@ -87,8 +88,8 @@ MARKDOWN_STYLES = {
 
 MARKDOWN_FORMAT = {
     "header": "# Annotations - {book}\n\n",
-    "book_info_author": "*{author}*\n",
-    "book_info_filename": "*File*: {filename}\n",
+    "book_info_author": "- *Author*: {author}\n",
+    "book_info_filename": "- *File*: {filename}\n",
     "exported_on": "*Exported on {date}*\n\n",
     "chapter_heading": "\n## {location}\n\n",
     "annotation_block": (
@@ -147,6 +148,18 @@ def get_date_line(date_created):
     except ValueError:
         formatted = date_created
     return f"- {formatted}\n"
+
+def clean_author(attribution):
+    """Clean an author string from the content table's Attribution.
+
+    Some Kobo metadata literally prefixes 'Author ' (e.g. 'Author Bob
+    Guerra', 'Author Rygar') - strip it so the labelled bullet line
+    doesn't read '- *Author*: Author Bob Guerra'.
+    """
+    if not attribution:
+        return attribution
+    return re.sub(r'(?i)^author\s+', '', attribution).strip() or attribution
+
 
 def get_color_line(color):
     """Format annotation color as a standalone paragraph.

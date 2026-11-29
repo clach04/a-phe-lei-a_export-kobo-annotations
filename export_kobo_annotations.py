@@ -17,7 +17,8 @@ import platform
 from config import (
     DEFAULT_OUTPUT_DIR, DEV_MODE, MARKDOWN_FORMAT, DATABASE_PATHS, COLOR_NAMES,
     DEFAULT_STYLE, STYLE_ENV_VAR, MARKDOWN_STYLES,
-    get_text_line, get_annotation_block, get_color_line, get_date_line
+    get_text_line, get_annotation_block, get_color_line, get_date_line,
+    clean_author
 )
 
 def extract_book_name(content_id):
@@ -303,7 +304,7 @@ def get_book_info(cursor):
         if content_id in info:
             continue
         filename = os.path.basename(content_id.split('!')[0])
-        info[content_id] = (attribution, filename)
+        info[content_id] = (clean_author(attribution), filename)
     return info
 
 def get_chapter_order(cursor):
