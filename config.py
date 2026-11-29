@@ -37,9 +37,25 @@ MARKDOWN_FORMAT = {
 }
 
 def get_text_line(text):
-    """Format highlighted text for markdown output."""
-    return f"> {text}\n" if text else ""
+    """Format highlighted text for markdown output.
+
+    Normalizes \r\n, \r and \n line endings, then prefixes every line with
+    '> ' so multi-line highlighted text stays inside the [!quote] callout.
+    Blank lines become '>' to keep the callout unbroken.
+    """
+    if not text:
+        return ""
+    lines = text.replace('\r\n', '\n').replace('\r', '\n').rstrip('\n').split('\n')
+    return '\n'.join(f"> {line}" if line else ">" for line in lines) + '\n'
 
 def get_annotation_block(annotation):
-    """Format annotation note for markdown output."""
-    return f"> \n> > [!note]\n> > {annotation}\n" if annotation else ""
+    """Format annotation note for markdown output.
+
+    Same callout-safe handling as get_text_line, but nested one level
+    deeper ('> > ') inside the [!note] callout.
+    """
+    if not annotation:
+        return ""
+    lines = annotation.replace('\r\n', '\n').replace('\r', '\n').rstrip('\n').split('\n')
+    body = '\n'.join(f"> > {line}" if line else "> >" for line in lines)
+    return f"> \n> > [!note]\n{body}\n"
