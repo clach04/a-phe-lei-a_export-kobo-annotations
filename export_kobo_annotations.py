@@ -11,7 +11,7 @@ import os
 import re
 import argparse
 from datetime import datetime
-from collections import defaultdict
+from collections import defaultdict, Counter
 import platform
 
 from config import (
@@ -205,9 +205,18 @@ def backup_file_if_exists(filepath):
     except OSError as e:
         print(f"⚠️  Could not backup {os.path.basename(filepath)}: {e}")
 
-def export_book_to_markdown(book, annotations, output_dir, style=DEFAULT_STYLE, verbose=False):
+def export_book_to_markdown(book, annotations, output_dir, style=DEFAULT_STYLE,
+                            title_counts=None, verbose=False):
     """Export a single book's annotations to markdown file, grouped by chapter."""
     safe_book = sanitize_filename(book)
+    # Disambiguate duplicate titles: when several books share a title
+    # (e.g. multiple versions of the same handbook), each export would
+    # otherwise overwrite the same <title>.md. Only then append the
+    # source filename, which is unique per book.
+    if (title_counts or {}).get(book, 1) > 1 and annotations and annotations[0].get('filename'):
+        filename = annotations[0]['filename']
+        safe_file = sanitize_filename(os.path.splitext(filename)[0])
+        safe_book = f"{safe_book} ({safe_file})"
     filepath = os.path.join(output_dir, f"{safe_book}.md")
     backup_file_if_exists(filepath)
     try:
@@ -391,7 +400,10 @@ def process_annotations(cursor, bookmark_table):
         location = (chapter_titles.get(content_id)
                     or chapter_titles_by_tail.get(get_chapter_tail(content_id))
                     or extract_location(content_id))
-        grouped[book].append({
+        # Key by (title, volume_id): different books can share a title,
+        # and grouping by title alone would merge their annotations
+        # into one file.
+        grouped[(book, volume_id)].append({
             'text': text.strip() if text else '',
             'annotation': annotation.strip() if annotation else '',
             'location': location,
@@ -413,15 +425,18 @@ def display_statistics(total_books, books_with_annotations, total_annotations, g
         print(f"   📈 Annotation rate: {percentage:.1f}% of your library")
     if books_with_annotations > 0:
         print(f"\n📖 Details by book:")
-        for book, annotations in grouped.items():
+        for (book, _volume_id), annotations in grouped.items():
             print(f"   • {book} : {len(annotations)} annotation(s)")
 
 def export_all_books(grouped, output_dir, style=DEFAULT_STYLE, verbose=False):
     """Export all books with annotations to markdown files."""
     print(f"\n📤 Export in progress...")
+    # Count distinct books sharing a title, to detect collisions
+    title_counts = Counter(book for (book, _volume_id) in grouped)
     success_count = 0
-    for book, annotations in grouped.items():
-        if export_book_to_markdown(book, annotations, output_dir, style, verbose):
+    for (book, _volume_id), annotations in grouped.items():
+        if export_book_to_markdown(book, annotations, output_dir, style,
+                                   title_counts, verbose):
             success_count += 1
     return success_count
 
