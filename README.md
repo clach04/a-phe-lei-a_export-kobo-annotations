@@ -45,6 +45,11 @@ Exported Markdown files are saved by default to `~/KoboAnnotations/exports`.
   ```bash
   python3 export_kobo_annotations.py --output /path/to/your/export/folder
   ```
+- `--db`: Specify the full path to the Kobo database, bypassing automatic detection
+  ```bash
+  python3 export_kobo_annotations.py --db /path/to/KoboReader.sqlite
+  ```
+  If the given path does not exist, the script fails immediately with an error (it does not fall back to automatic detection).
 - `--verbose`: Display detailed information during export
   ```bash
   python3 export_kobo_annotations.py --verbose
@@ -70,6 +75,7 @@ The script attempts to automatically locate `KoboReader.sqlite` in the following
 **If the database is not found:**
 
 - **Easiest solution**: Copy `KoboReader.sqlite` from your Kobo eReader (located in the `.kobo` folder) to your home directory (`~/KoboReader.sqlite`). The script will find it automatically.
+- **Alternative**: Pass the full path directly with the `--db` option (e.g. `--db /path/to/KoboReader.sqlite`).
 - **Alternative**: Add the correct path to your database in the `DATABASE_PATHS['common']` list in `config.py`.
 
 ## Output Format
@@ -114,8 +120,9 @@ DATABASE_PATHS = {
 ### Database Not Found
 1. **Check connection**: Ensure your Kobo is properly connected and recognized by your OS
 2. **Copy database**: Copy `KoboReader.sqlite` to your home directory
-3. **Custom path**: Add your database path to `config.py`
-4. **Debug mode**: Set `DEV_MODE = True` in `config.py` to analyze database structure
+3. **Explicit path**: Pass the full path with `--db /path/to/KoboReader.sqlite`
+4. **Custom path**: Add your database path to `config.py`
+5. **Debug mode**: Set `DEV_MODE = True` in `config.py` to analyze database structure
 
 ### No Annotations Found
 - Verify you have created highlights or notes on your Kobo

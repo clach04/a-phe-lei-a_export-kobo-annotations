@@ -292,20 +292,37 @@ def main():
         action='store_true', 
         help='Verbose output'
     )
+    parser.add_argument(
+        '--db', 
+        type=str, 
+        default=None, 
+        help='Full path to the Kobo database (e.g. ~/KoboReader.sqlite). '
+             'Overrides automatic database discovery.'
+    )
     args = parser.parse_args()
 
-    # Find database
-    db_path, checked_paths_for_db = find_kobo_database()
-    if not db_path:
-        print("❌ Kobo database not found.")
-        print("💡 Suggestions:")
-        print("   - Make sure your Kobo eReader is connected via USB")
-        print("   - Copy KoboReader.sqlite to your home directory (~/KoboReader.sqlite)")
-        print("   - Add custom paths to DATABASE_PATHS['common'] in config.py")
-        print("\n🔍 Searched locations:")
-        for path in checked_paths_for_db:
-            print(f"   - {path}")
-        return False
+    # Locate database: explicit --db path takes precedence over auto-discovery
+    if args.db:
+        db_path = os.path.expanduser(args.db)
+        if not os.path.exists(db_path):
+            print(f"❌ Database not found at the specified path: {db_path}")
+            print("💡 Check the path and try again, or omit --db to use automatic discovery.")
+            return False
+        if args.verbose:
+            print(f"📁 Using database from --db argument: {db_path}")
+    else:
+        db_path, checked_paths_for_db = find_kobo_database()
+        if not db_path:
+            print("❌ Kobo database not found.")
+            print("💡 Suggestions:")
+            print("   - Make sure your Kobo eReader is connected via USB")
+            print("   - Copy KoboReader.sqlite to your home directory (~/KoboReader.sqlite)")
+            print("   - Add custom paths to DATABASE_PATHS['common'] in config.py")
+            print("   - Or pass the full path explicitly with --db")
+            print("\n🔍 Searched locations:")
+            for path in checked_paths_for_db:
+                print(f"   - {path}")
+            return False
 
     # Setup output directory
     output_dir = os.path.expanduser(args.output)
