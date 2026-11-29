@@ -77,10 +77,10 @@ MARKDOWN_FORMAT = {
     "exported_on": "*Exported on {date}*\n\n",
     "chapter_heading": "## {location}\n\n",
     "annotation_block": (
+        "{color_line}"
         "{quote_header}"
         "{text_line}"
         "{annotation_block}"
-        "{color_line}"
     )
 }
 
@@ -116,5 +116,11 @@ def get_annotation_block(annotation, style=DEFAULT_STYLE):
     return f"{header}{body}\n"
 
 def get_color_line(color):
-    """Format annotation color as a standalone line after the block."""
-    return f"Color: {color}\n\n" if color else ""
+    """Format annotation color as a standalone paragraph.
+
+    Emitted BEFORE the quote block (see MARKDOWN_FORMAT). The leading
+    blank line is essential: without it, the color line follows the
+    previous annotation's blockquote with no separation and is absorbed
+    into the quote as a lazy continuation when rendered to HTML.
+    """
+    return f"\nColor: {color}\n\n" if color else ""

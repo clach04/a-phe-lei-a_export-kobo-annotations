@@ -213,7 +213,9 @@ def export_book_to_markdown(book, annotations, output_dir, style=DEFAULT_STYLE, 
                 color_line = get_color_line(color)
                 quote_header = MARKDOWN_STYLES[style]['quote_header']
                 if text_line and quote_header:
+                    f.write(color_line)
                     f.write(quote_header)
+                    color_line = ''
                 f.write(MARKDOWN_FORMAT['annotation_block'].format(
                     quote_header='',
                     text_line=text_line,
