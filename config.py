@@ -38,12 +38,13 @@ COLOR_NAMES = {
 }
 
 # Emoji shown before the colour name so the colour is visible in HTML
-# renderings too. Pink has no square emoji; the pink heart (U+1FA77,
-# Unicode 15.0, 2022) is used - falls back to a plain box on very old
-# systems. Swap to another glyph here if it does not render for you.
+# renderings too. There is no pink square emoji (the square set only
+# goes up to purple), so the cherry blossom (U+1F338, Unicode 6.0) is
+# used - widely supported and reads as pink. Swap to another glyph here
+# if it does not render for you.
 COLOR_EMOJI = {
     0: '🟨',
-    1: '🩷',
+    1: '🌸',
     2: '🟦',
     3: '🟩',
 }
