@@ -16,6 +16,7 @@ import platform
 
 from config import (
     DEFAULT_OUTPUT_DIR, DEV_MODE, MARKDOWN_FORMAT, DATABASE_PATHS, COLOR_NAMES,
+    DEFAULT_STYLE, STYLE_ENV_VAR, MARKDOWN_STYLES,
     get_text_line, get_annotation_block, get_color_line
 )
 
@@ -189,7 +190,7 @@ def backup_file_if_exists(filepath):
     except OSError as e:
         print(f"⚠️  Could not backup {os.path.basename(filepath)}: {e}")
 
-def export_book_to_markdown(book, annotations, output_dir, verbose=False):
+def export_book_to_markdown(book, annotations, output_dir, style=DEFAULT_STYLE, verbose=False):
     """Export a single book's annotations to markdown file, grouped by chapter."""
     safe_book = sanitize_filename(book)
     filepath = os.path.join(output_dir, f"{safe_book}.md")
@@ -207,10 +208,14 @@ def export_book_to_markdown(book, annotations, output_dir, verbose=False):
                 text = ann.get('text', '').strip()
                 annotation = ann.get('annotation', '').strip()
                 color = ann.get('color')
-                text_line = get_text_line(text)
-                annotation_block = get_annotation_block(annotation)
+                text_line = get_text_line(text) if text else ''
+                annotation_block = get_annotation_block(annotation, style)
                 color_line = get_color_line(color)
+                quote_header = MARKDOWN_STYLES[style]['quote_header']
+                if text_line and quote_header:
+                    f.write(quote_header)
                 f.write(MARKDOWN_FORMAT['annotation_block'].format(
+                    quote_header='',
                     text_line=text_line,
                     annotation_block=annotation_block,
                     color_line=color_line
@@ -299,12 +304,12 @@ def display_statistics(total_books, books_with_annotations, total_annotations, g
         for book, annotations in grouped.items():
             print(f"   • {book} : {len(annotations)} annotation(s)")
 
-def export_all_books(grouped, output_dir, verbose=False):
+def export_all_books(grouped, output_dir, style=DEFAULT_STYLE, verbose=False):
     """Export all books with annotations to markdown files."""
     print(f"\n📤 Export in progress...")
     success_count = 0
     for book, annotations in grouped.items():
-        if export_book_to_markdown(book, annotations, output_dir, verbose):
+        if export_book_to_markdown(book, annotations, output_dir, style, verbose):
             success_count += 1
     return success_count
 
@@ -332,7 +337,26 @@ def main():
         help='Full path to the Kobo database (e.g. ~/KoboReader.sqlite). '
              'Overrides automatic database discovery.'
     )
+    parser.add_argument(
+        '--style',
+        type=str,
+        default=None,
+        choices=sorted(MARKDOWN_STYLES),
+        help='Markdown output style: obsidian (Obsidian callouts, default), '
+             'plain (portable Markdown blockquotes), or gfm (GitHub alert '
+             'for notes). Falls back to the {} env var, then obsidian.'
+             .format(STYLE_ENV_VAR)
+    )
     args = parser.parse_args()
+
+    # Resolve output style: CLI flag > env var > default (obsidian)
+    style = args.style or os.environ.get(STYLE_ENV_VAR, '').strip().lower() or DEFAULT_STYLE
+    if style not in MARKDOWN_STYLES:
+        print(f"❌ Unknown style: {style!r} (from {STYLE_ENV_VAR})")
+        print(f"   Valid styles: {', '.join(sorted(MARKDOWN_STYLES))}")
+        return False
+    if args.verbose:
+        print(f"🎨 Markdown style: {style}")
 
     # Locate database: explicit --db path takes precedence over auto-discovery
     if args.db:
@@ -394,7 +418,7 @@ def main():
 
         # Export files
         if books_with_annotations > 0:
-            success_count = export_all_books(grouped, output_dir, args.verbose)
+            success_count = export_all_books(grouped, output_dir, style, args.verbose)
             print(f"\n🎉 Export complete! {success_count}/{books_with_annotations} files exported")
             print(f"📁 Files saved in: {output_dir}")
         else:
