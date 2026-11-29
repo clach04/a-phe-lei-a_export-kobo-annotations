@@ -37,6 +37,17 @@ COLOR_NAMES = {
     3: 'Green',
 }
 
+# Emoji shown before the colour name so the colour is visible in HTML
+# renderings too. Pink has no square emoji; the pink heart (U+1FA77,
+# Unicode 15.0, 2022) is used - falls back to a plain box on very old
+# systems. Swap to another glyph here if it does not render for you.
+COLOR_EMOJI = {
+    0: '🟨',
+    1: '🩷',
+    2: '🟦',
+    3: '🟩',
+}
+
 # === MARKDOWN STYLE CONFIGURATION ===
 
 # Output styles. The only Obsidian-specific syntax in the output is the
@@ -118,9 +129,15 @@ def get_annotation_block(annotation, style=DEFAULT_STYLE):
 def get_color_line(color):
     """Format annotation color as a standalone paragraph.
 
-    Emitted BEFORE the quote block (see MARKDOWN_FORMAT). The leading
-    blank line is essential: without it, the color line follows the
-    previous annotation's blockquote with no separation and is absorbed
-    into the quote as a lazy continuation when rendered to HTML.
+    Emitted BEFORE the quote block (see MARKDOWN_FORMAT). A leading
+    blank line separates it from the previous annotation's blockquote
+    (without it the line would be absorbed into the quote as lazy
+    continuation when rendered to HTML). No trailing blank line: a
+    blockquote can interrupt a paragraph, so the quote still starts a
+    new block - this keeps each annotation visually compact.
     """
-    return f"\nColor: {color}\n\n" if color else ""
+    if not color:
+        return ""
+    key = next((k for k, v in COLOR_NAMES.items() if v == color), None)
+    emoji = COLOR_EMOJI.get(key, '')
+    return f"\n{emoji} Color: {color}\n" if color else ""
