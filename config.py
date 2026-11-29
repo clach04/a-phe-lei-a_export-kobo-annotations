@@ -88,7 +88,7 @@ MARKDOWN_STYLES = {
 MARKDOWN_FORMAT = {
     "header": "# Annotations - {book}\n\n",
     "exported_on": "*Exported on {date}*\n\n",
-    "chapter_heading": "## {location}\n\n",
+    "chapter_heading": "\n## {location}\n\n",
     "annotation_block": (
         "{color_line}"
         "{date_line}"

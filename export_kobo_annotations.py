@@ -29,15 +29,29 @@ def extract_book_name(content_id):
     return book_file
 
 def extract_location(content_id=None):
-    """Extract a readable chapter/section label from ContentID."""
-    if not content_id or '!' not in content_id:
+    """Extract a readable chapter/section label from ContentID.
+
+    Handles both Kobo ContentID formats:
+      kepub: /mnt/onboard/book.kepub.epub!EPUB!text/ch004.xhtml#frag
+      epub:  file:///mnt/onboard/book.epub#(11)EPUB/text/ch004.xhtml#frag
+    """
+    if not content_id:
         return None
 
     try:
-        parts = content_id.split('!')
-        if len(parts) <= 2:
-            return None
-        chapter_path = parts[2]
+        if '!' in content_id:
+            parts = content_id.split('!')
+            if len(parts) <= 2:
+                return None
+            chapter_path = parts[2]
+        else:
+            # epub format: the chapter path follows the first '#(NN)' marker
+            match = re.search(r'#\(\d+\)', content_id)
+            if not match:
+                return None
+            chapter_path = content_id[match.end():]
+            if not chapter_path:
+                return None
         chapter_file = chapter_path.split('/')[-1].split('#')[0]
         clean_name = re.sub(r'\.(xhtml|html)$', '', chapter_file, flags=re.IGNORECASE)
         if not clean_name:
@@ -273,10 +287,65 @@ def get_chapter_order(cursor):
     cursor.execute("SELECT ContentID, VolumeIndex FROM content WHERE ContentType = 9")
     return dict(cursor.fetchall())
 
+def _is_filename_title(title):
+    """True for content rows whose 'title' is really a file path.
+
+    kepub content rows carry values like 'text/ch010.xhtml' instead of
+    real titles: they contain a '/' and no spaces. Real titles with a
+    slash (e.g. 'Gunship/Scout Helicopter') are kept.
+    """
+    if not title:
+        return True
+    if title.lower().endswith(('.xhtml', '.html')):
+        return True
+    return '/' in title and ' ' not in title
+
+def get_chapter_titles(cursor):
+    """Map chapter ContentID to its human-readable title from the content table."""
+    cursor.execute("SELECT ContentID, Title FROM content WHERE ContentType = 9")
+    return {content_id: title for content_id, title in cursor.fetchall()
+            if not _is_filename_title(title)}
+
+def get_chapter_tail(content_id):
+    """Extract the book-independent chapter path from a ContentID.
+
+    Kobo stores two ContentID formats for the same chapter:
+      kepub: /mnt/onboard/book.kepub.epub!EPUB!text/ch010.xhtml#frag
+      epub:  file:///mnt/onboard/book.epub#(5)EPUB/text/ch010.xhtml#frag
+    The tail after the book path is identical apart from '!' vs '/' as
+    the separator, so normalizing on it lets a kepub annotation pick up
+    the chapter title recorded for the epub twin of the same book.
+    """
+    if '!' in content_id:
+        return content_id.split('!', 1)[1].replace('!', '/')
+    match = re.search(r'#\(\d+\)', content_id)
+    if match:
+        return content_id[match.end():]
+    return None
+
+def get_chapter_titles_by_tail(cursor):
+    """Map normalized chapter tail to title, keeping only unambiguous tails.
+
+    If two different books record different titles for the same tail,
+    the tail is dropped from the index (it would be a guess).
+    """
+    cursor.execute("SELECT ContentID, Title FROM content WHERE ContentType = 9")
+    tails = {}
+    for content_id, title in cursor.fetchall():
+        if _is_filename_title(title):
+            continue
+        tail = get_chapter_tail(content_id)
+        if tail:
+            tails.setdefault(tail, set()).add(title)
+    return {tail: next(iter(titles)) for tail, titles in tails.items()
+            if len(titles) == 1}
+
 def process_annotations(cursor, bookmark_table):
     """Process and group annotations by book, in reading order."""
     book_titles = get_book_titles(cursor)
     chapter_order = get_chapter_order(cursor)
+    chapter_titles = get_chapter_titles(cursor)
+    chapter_titles_by_tail = get_chapter_titles_by_tail(cursor)
     cursor.execute(f"""
     SELECT VolumeID, ContentID, Text, Annotation, DateCreated, Color
     FROM {bookmark_table}
@@ -288,7 +357,13 @@ def process_annotations(cursor, bookmark_table):
     grouped = defaultdict(list)
     for volume_id, content_id, text, annotation, date_created, color in rows:
         book = book_titles.get(volume_id) or extract_book_name(content_id)
-        location = extract_location(content_id)
+        # Chapter label: prefer the real chapter title from the content
+        # table (exact ContentID match, then normalized tail match for
+        # kepub↔epub twins), fall back to the filename heuristic for
+        # databases without chapter rows.
+        location = (chapter_titles.get(content_id)
+                    or chapter_titles_by_tail.get(get_chapter_tail(content_id))
+                    or extract_location(content_id))
         grouped[book].append({
             'text': text.strip() if text else '',
             'annotation': annotation.strip() if annotation else '',
