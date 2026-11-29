@@ -45,6 +45,14 @@ Exported Markdown files are saved by default to `~/KoboAnnotations/exports`.
   ```bash
   python3 export_kobo_annotations.py --output /path/to/your/export/folder
   ```
+- `--style`: Markdown output style — `obsidian` (default), `plain`, or `gfm`
+  ```bash
+  python3 export_kobo_annotations.py --style plain
+  # or via environment variable when the flag is not given:
+  export KOBO_EXPORT_STYLE=plain
+  python3 export_kobo_annotations.py
+  ```
+  The CLI flag takes precedence over the `KOBO_EXPORT_STYLE` environment variable, which in turn takes precedence over the default (`obsidian`).
 - `--verbose`: Display detailed information during export
   ```bash
   python3 export_kobo_annotations.py --verbose
@@ -74,7 +82,7 @@ The script attempts to automatically locate `KoboReader.sqlite` in the following
 
 ## Output Format
 
-The script creates one Markdown file per book with the following structure:
+The script creates one Markdown file per book with the following structure (shown in the default `obsidian` style):
 
 ```markdown
 # Annotations - Book Title
@@ -90,6 +98,20 @@ The script creates one Markdown file per book with the following structure:
 > [!quote] Another Location
 > Another highlighted passage
 ```
+
+### Output Styles
+
+The only Obsidian-specific syntax in the output is the callout markers
+(`[!quote]` / `[!note]`). Two alternative styles replace them with portable
+Markdown; everything else (headings, blockquotes) is standard Markdown in all
+styles. Select with `--style` or the `KOBO_EXPORT_STYLE` environment variable
+(see Command Line Options above).
+
+| Style | Highlight | Annotation note | Renders nicely in |
+|---|---|---|---|
+| `obsidian` (default) | `> [!quote]` callout | `> > [!note]` callout | Obsidian only — elsewhere a plain blockquote with the marker text visible |
+| `plain` | plain blockquote | nested blockquote labelled `> > *Note:*` | any Markdown viewer, identical everywhere |
+| `gfm` | plain blockquote | `> > [!NOTE]` GFM alert (uppercase) | GitHub/GitLab (blue alert box); plain blockquote elsewhere |
 
 ## Configuration File (`config.py`)
 

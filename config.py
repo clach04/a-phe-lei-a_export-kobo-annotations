@@ -24,13 +24,46 @@ DATABASE_PATHS = {
     ]
 }
 
+# === MARKDOWN STYLE CONFIGURATION ===
+
+# Output styles. The only Obsidian-specific syntax in the output is the
+# callout markers ([!quote] / [!note]); the other styles replace them
+# with portable Markdown/GFM.
+#
+#   obsidian - Obsidian callouts (default, kept for upstream compat).
+#              Degrades to a plain blockquote elsewhere, with the
+#              [!quote]/[!note] text visible.
+#   plain    - Pure Markdown: highlights as ordinary blockquotes, notes
+#              as a nested blockquote labelled "*Note:*". Renders the
+#              same everywhere.
+#   gfm      - GitHub Flavored Markdown: highlights as plain blockquotes,
+#              notes as a GFM alert ([!NOTE], uppercase). Renders as a
+#              blue alert box on GitHub/GitLab, plain blockquote elsewhere.
+DEFAULT_STYLE = 'obsidian'
+STYLE_ENV_VAR = 'KOBO_EXPORT_STYLE'
+
+MARKDOWN_STYLES = {
+    'obsidian': {
+        'quote_header': '> [!quote] {location}\n',
+        'note_header': '> \n> > [!note]\n',
+    },
+    'plain': {
+        'quote_header': '> {location}\n',
+        'note_header': None,  # plain uses an inline "*Note:*" label instead
+    },
+    'gfm': {
+        'quote_header': '> {location}\n',
+        'note_header': '> \n> > [!NOTE]\n',
+    },
+}
+
 # === MARKDOWN FORMAT CONFIGURATION ===
 
 MARKDOWN_FORMAT = {
     "header": "# Annotations - {book}\n\n",
     "exported_on": "*Exported on {date}*\n\n",
     "annotation_block": (
-        "> [!quote] {location}\n"
+        "{quote_header}"
         "{text_line}"
         "{annotation_block}\n"
     )
@@ -40,6 +73,11 @@ def get_text_line(text):
     """Format highlighted text for markdown output."""
     return f"> {text}\n" if text else ""
 
-def get_annotation_block(annotation):
+def get_annotation_block(annotation, style=DEFAULT_STYLE):
     """Format annotation note for markdown output."""
-    return f"> \n> > [!note]\n> > {annotation}\n" if annotation else ""
+    if not annotation:
+        return ""
+    if style == 'plain':
+        return f"> \n> > *Note:* {annotation}\n"
+    header = MARKDOWN_STYLES[style]['note_header']
+    return f"{header}> > {annotation}\n"
