@@ -212,6 +212,14 @@ def export_book_to_markdown(book, annotations, output_dir, style=DEFAULT_STYLE, 
     try:
         with open(filepath, 'w', encoding='utf-8') as f:
             f.write(MARKDOWN_FORMAT['header'].format(book=book))
+            first = annotations[0]
+            author = first.get('author')
+            filename = first.get('filename')
+            if author or filename:
+                f.write(MARKDOWN_FORMAT['book_info'].format(
+                    author=author or 'Unknown author',
+                    filename=filename or 'unknown file'
+                ))
             f.write(MARKDOWN_FORMAT['exported_on'].format(date=datetime.now().strftime('%d/%m/%Y at %H:%M')))
             current_location = None
             for ann in annotations:
@@ -282,6 +290,22 @@ def get_book_titles(cursor):
     cursor.execute("SELECT ContentID, Title FROM content WHERE ContentType = 6")
     return {content_id: title for content_id, title in cursor.fetchall() if title}
 
+def get_book_info(cursor):
+    """Map VolumeID to (author, filename) from the content table.
+
+    Attribution holds the author (may be None); the filename is taken
+    from the ContentID's last path segment. Used for the per-book
+    header line - especially to disambiguate duplicate titles.
+    """
+    cursor.execute("SELECT ContentID, Attribution FROM content WHERE ContentType = 6")
+    info = {}
+    for content_id, attribution in cursor.fetchall():
+        if content_id in info:
+            continue
+        filename = os.path.basename(content_id.split('!')[0])
+        info[content_id] = (attribution, filename)
+    return info
+
 def get_chapter_order(cursor):
     """Map chapter ContentID to VolumeIndex, the epub's true spine order."""
     cursor.execute("SELECT ContentID, VolumeIndex FROM content WHERE ContentType = 9")
@@ -343,6 +367,7 @@ def get_chapter_titles_by_tail(cursor):
 def process_annotations(cursor, bookmark_table):
     """Process and group annotations by book, in reading order."""
     book_titles = get_book_titles(cursor)
+    book_info = get_book_info(cursor)
     chapter_order = get_chapter_order(cursor)
     chapter_titles = get_chapter_titles(cursor)
     chapter_titles_by_tail = get_chapter_titles_by_tail(cursor)
@@ -357,6 +382,7 @@ def process_annotations(cursor, bookmark_table):
     grouped = defaultdict(list)
     for volume_id, content_id, text, annotation, date_created, color in rows:
         book = book_titles.get(volume_id) or extract_book_name(content_id)
+        author, filename = book_info.get(volume_id, (None, None))
         # Chapter label: prefer the real chapter title from the content
         # table (exact ContentID match, then normalized tail match for
         # kepub↔epub twins), fall back to the filename heuristic for
@@ -369,7 +395,9 @@ def process_annotations(cursor, bookmark_table):
             'annotation': annotation.strip() if annotation else '',
             'location': location,
             'date_created': date_created,
-            'color': COLOR_NAMES.get(color) if color is not None else None
+            'color': COLOR_NAMES.get(color) if color is not None else None,
+            'author': author,
+            'filename': filename,
         })
     return grouped, len(rows)
 
