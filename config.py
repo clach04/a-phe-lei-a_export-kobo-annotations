@@ -37,6 +37,39 @@ COLOR_NAMES = {
     3: 'Green',
 }
 
+# === MARKDOWN STYLE CONFIGURATION ===
+
+# Output styles. The only Obsidian-specific syntax in the output is the
+# callout markers ([!quote] / [!note]); the other styles replace them
+# with portable Markdown/GFM.
+#
+#   obsidian - Obsidian callouts (default, kept for upstream compat).
+#              Degrades to a plain blockquote elsewhere, with the
+#              [!quote]/[!note] text visible.
+#   plain    - Pure Markdown: highlights as ordinary blockquotes, notes
+#              as a nested blockquote labelled "*Note:*". Renders the
+#              same everywhere.
+#   gfm      - GitHub Flavored Markdown: highlights as plain blockquotes,
+#              notes as a GFM alert ([!NOTE], uppercase). Renders as a
+#              blue alert box on GitHub/GitLab, plain blockquote elsewhere.
+DEFAULT_STYLE = 'obsidian'
+STYLE_ENV_VAR = 'KOBO_EXPORT_STYLE'
+
+MARKDOWN_STYLES = {
+    'obsidian': {
+        'quote_header': '> [!quote]\n',
+        'note_header': '> \n> > [!note]\n',
+    },
+    'plain': {
+        'quote_header': '',
+        'note_header': None,  # plain uses an inline "*Note:*" label instead
+    },
+    'gfm': {
+        'quote_header': '',
+        'note_header': '> \n> > [!NOTE]\n',
+    },
+}
+
 # === MARKDOWN FORMAT CONFIGURATION ===
 
 MARKDOWN_FORMAT = {
@@ -44,7 +77,7 @@ MARKDOWN_FORMAT = {
     "exported_on": "*Exported on {date}*\n\n",
     "chapter_heading": "## {location}\n\n",
     "annotation_block": (
-        "> [!quote]\n"
+        "{quote_header}"
         "{text_line}"
         "{annotation_block}"
         "{color_line}"
@@ -55,25 +88,32 @@ def get_text_line(text):
     """Format highlighted text for markdown output.
 
     Normalizes \r\n, \r and \n line endings, then prefixes every line with
-    '> ' so multi-line highlighted text stays inside the [!quote] callout.
-    Blank lines become '>' to keep the callout unbroken.
+    '> ' so multi-line highlighted text stays inside the blockquote.
+    Blank lines become '>' to keep the quote unbroken.
     """
     if not text:
         return ""
     lines = text.replace('\r\n', '\n').replace('\r', '\n').rstrip('\n').split('\n')
     return '\n'.join(f"> {line}" if line else ">" for line in lines) + '\n'
 
-def get_annotation_block(annotation):
+def get_annotation_block(annotation, style=DEFAULT_STYLE):
     """Format annotation note for markdown output.
 
-    Same callout-safe handling as get_text_line, but nested one level
-    deeper ('> > ') inside the [!note] callout.
+    Nested one level deeper ('> > ') inside the note block. Same
+    callout-safe handling as get_text_line: line endings are normalized
+    and every line is prefixed so multi-line notes stay in the block.
     """
     if not annotation:
         return ""
     lines = annotation.replace('\r\n', '\n').replace('\r', '\n').rstrip('\n').split('\n')
+    if style == 'plain':
+        # Inline "*Note:*" label on the first line instead of a header.
+        first = f"> > *Note:* {lines[0]}" if lines[0] else "> > *Note:*"
+        rest = [f"> > {line}" if line else "> >" for line in lines[1:]]
+        return "> \n" + '\n'.join([first] + rest) + '\n'
+    header = MARKDOWN_STYLES[style]['note_header']
     body = '\n'.join(f"> > {line}" if line else "> >" for line in lines)
-    return f"> \n> > [!note]\n{body}\n"
+    return f"{header}{body}\n"
 
 def get_color_line(color):
     """Format annotation color as a standalone line after the block."""
