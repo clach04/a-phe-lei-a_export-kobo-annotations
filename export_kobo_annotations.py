@@ -17,7 +17,7 @@ import platform
 from config import (
     DEFAULT_OUTPUT_DIR, DEV_MODE, MARKDOWN_FORMAT, DATABASE_PATHS, COLOR_NAMES,
     DEFAULT_STYLE, STYLE_ENV_VAR, MARKDOWN_STYLES,
-    get_text_line, get_annotation_block, get_color_line
+    get_text_line, get_annotation_block, get_color_line, get_date_line
 )
 
 def extract_book_name(content_id):
@@ -208,19 +208,24 @@ def export_book_to_markdown(book, annotations, output_dir, style=DEFAULT_STYLE, 
                 text = ann.get('text', '').strip()
                 annotation = ann.get('annotation', '').strip()
                 color = ann.get('color')
+                date_created = ann.get('date_created')
                 text_line = get_text_line(text) if text else ''
                 annotation_block = get_annotation_block(annotation, style)
                 color_line = get_color_line(color)
+                date_line = get_date_line(date_created)
                 quote_header = MARKDOWN_STYLES[style]['quote_header']
                 if text_line and quote_header:
                     f.write(color_line)
+                    f.write(date_line)
                     f.write(quote_header)
                     color_line = ''
+                    date_line = ''
                 f.write(MARKDOWN_FORMAT['annotation_block'].format(
                     quote_header='',
                     text_line=text_line,
                     annotation_block=annotation_block,
-                    color_line=color_line
+                    color_line=color_line,
+                    date_line=date_line
                 ))
         print(f"✅ Exported: {safe_book}.md ({len(annotations)} annotations)")
         if verbose:
@@ -281,13 +286,14 @@ def process_annotations(cursor, bookmark_table):
     rows = cursor.fetchall()
     rows.sort(key=lambda row: (chapter_order.get(row[1], float('inf')), row[4] or ''))
     grouped = defaultdict(list)
-    for volume_id, content_id, text, annotation, _date_created, color in rows:
+    for volume_id, content_id, text, annotation, date_created, color in rows:
         book = book_titles.get(volume_id) or extract_book_name(content_id)
         location = extract_location(content_id)
         grouped[book].append({
             'text': text.strip() if text else '',
             'annotation': annotation.strip() if annotation else '',
             'location': location,
+            'date_created': date_created,
             'color': COLOR_NAMES.get(color) if color is not None else None
         })
     return grouped, len(rows)

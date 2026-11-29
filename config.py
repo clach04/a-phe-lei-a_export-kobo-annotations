@@ -1,6 +1,7 @@
 """Configuration file for Kobo Annotations Exporter."""
 
 import os
+from datetime import datetime
 
 # === DEFAULT SETTINGS ===
 DEFAULT_OUTPUT_DIR = os.path.expanduser('~/KoboAnnotations/exports')
@@ -90,6 +91,7 @@ MARKDOWN_FORMAT = {
     "chapter_heading": "## {location}\n\n",
     "annotation_block": (
         "{color_line}"
+        "{date_line}"
         "{quote_header}"
         "{text_line}"
         "{annotation_block}"
@@ -126,6 +128,23 @@ def get_annotation_block(annotation, style=DEFAULT_STYLE):
     header = MARKDOWN_STYLES[style]['note_header']
     body = '\n'.join(f"> > {line}" if line else "> >" for line in lines)
     return f"{header}{body}\n"
+
+def get_date_line(date_created):
+    """Format an annotation's creation date as a bullet line.
+
+    Emitted right after the colour line, before the quote block. The
+    date is stored ISO 8601 (e.g. '2026-05-15T04:13:42.447') and
+    rendered as 'YYYY-MM-DD HH:MM'. Returns '' if there is no date or
+    it cannot be parsed (raw string kept as fallback).
+    """
+    if not date_created:
+        return ""
+    try:
+        dt = datetime.fromisoformat(date_created)
+        formatted = dt.strftime('%Y-%m-%d %H:%M')
+    except ValueError:
+        formatted = date_created
+    return f"- {formatted}\n"
 
 def get_color_line(color):
     """Format annotation color as a standalone paragraph.
